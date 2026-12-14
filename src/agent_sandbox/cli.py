@@ -22,10 +22,10 @@ from agent_sandbox.domain import (
     PolicyError,
     SandboxError,
     SandboxPolicy,
-    SandboxRuntimeError,
     SandboxStatus,
+    VerifyReport,
 )
-from agent_sandbox.services import SandboxService, plan_to_dict
+from agent_sandbox.services import SandboxService, VerifyService, plan_to_dict
 
 
 class UtcClock:
@@ -96,7 +96,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_down = sub.add_parser("down", help="Stop and remove sandbox containers, networks, and ephemeral state.")
     _add_common_project_flags(p_down)
 
-    p_verify = sub.add_parser("verify", help="Run live container verification probes (Slice 3).")
+    p_verify = sub.add_parser("verify", help="Run live container verification probes (V1..V7) and write attestation.")
     _add_common_project_flags(p_verify)
     _add_policy_flags(p_verify)
     p_verify.add_argument("--allow-domain", action="append", default=[])
@@ -147,7 +147,29 @@ def _format_status_text(st: SandboxStatus) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _dispatch(args: argparse.Namespace, service: SandboxService, stdout: TextIO, stderr: TextIO) -> int:
+def _format_verify_text(report: VerifyReport) -> str:
+    lines = [
+        f"verify: {'PASS' if report.ok else 'FAIL'} ({report.passed} passed, {report.failed} failed)",
+        f"net_mode: {report.net_mode}",
+        f"workload_image: {report.workload_image} ({report.workload_image_id})",
+    ]
+    if report.net_mode == "allowlist":
+        lines.append(f"proxy_image: {report.proxy_image} ({report.proxy_image_id})")
+    for probe in report.probes:
+        status = "PASS" if probe.passed else "FAIL"
+        lines.append(f"  [{status}] {probe.probe_id} ({probe.category}): {probe.detail}")
+    if report.attestation_path is not None:
+        lines.append(f"attestation: {report.attestation_path}")
+    return "\n".join(lines) + "\n"
+
+
+def _dispatch(
+    args: argparse.Namespace,
+    service: SandboxService,
+    verify_service: VerifyService | None,
+    stdout: TextIO,
+    stderr: TextIO,
+) -> int:
     cmd = args.command
     if cmd == "build":
         result = service.build(
@@ -226,7 +248,19 @@ def _dispatch(args: argparse.Namespace, service: SandboxService, stdout: TextIO,
         return 0
 
     if cmd == "verify":
-        raise SandboxRuntimeError("agent-sandbox verify is not yet implemented (scheduled for Slice 3)")
+        policy = _load_effective_policy(args)
+        vsvc = VerifyService.from_sandbox_service(service) if verify_service is None else verify_service
+        report = vsvc.verify(
+            policy=policy,
+            project_dir=args.project_dir,
+            allow_domains=tuple(args.allow_domain),
+            var_dir=args.state_dir,
+        )
+        if args.as_json:
+            _write_json(stdout, report.to_dict())
+        else:
+            stdout.write(_format_verify_text(report))
+        return 0 if report.ok else 2
 
     raise _CliUsageError(f"Unknown command: {cmd!r}")
 
@@ -235,6 +269,7 @@ def main(
     argv: Sequence[str] | None = None,
     *,
     service: SandboxService | None = None,
+    verify_service: VerifyService | None = None,
     stdout: TextIO | None = None,
     stderr: TextIO | None = None,
 ) -> int:
@@ -249,7 +284,7 @@ def main(
         args = parser.parse_args(raw_argv)
         wants_json = bool(getattr(args, "as_json", wants_json))
         svc = build_default_service() if service is None else service
-        return _dispatch(args, svc, out, err)
+        return _dispatch(args, svc, verify_service, out, err)
     except SystemExit as exc:
         code = exc.code if isinstance(exc.code, int) else 2
         return code

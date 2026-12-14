@@ -11,6 +11,7 @@ from agent_sandbox.services.sandbox import (
     derive_sandbox_id,
     plan_to_dict,
 )
+from agent_sandbox.services.verify import VerifyService
 
 __all__ = [
     "LABEL_CONFIG_HASH",
@@ -18,6 +19,7 @@ __all__ = [
     "LABEL_ROLE",
     "LABEL_SANDBOX_ID",
     "SandboxService",
+    "VerifyService",
     "derive_sandbox_id",
     "plan_to_dict",
 ]

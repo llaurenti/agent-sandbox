@@ -6,6 +6,28 @@ Hardened rootless Podman isolation plane for Harness Mesh (`Python 3.12+` standa
 
 See [docs/05-agent-sandbox-v0.1-spec.md](../docs/05-agent-sandbox-v0.1-spec.md).
 
+## CLI Quickstart
+
+```bash
+# 1. Build local non-root workload and Squid proxy images (rootless Podman)
+./bin/agent-sandbox build
+
+# 2. Run live isolation verification probes (V1..V7) and write verify-attestation.json
+./bin/agent-sandbox verify --net none --json
+./bin/agent-sandbox verify --net allowlist --allow-domain api.anthropic.com --json
+
+# 3. Preview mounts, masks, env, and squid.conf without touching Podman
+./bin/agent-sandbox render-plan -C /path/to/project --policy /path/to/host-policy.toml --json
+
+# 4. Start, execute inside, inspect, and tear down a sandbox
+./bin/agent-sandbox up -C /path/to/project --policy /path/to/host-policy.toml
+./bin/agent-sandbox exec -C /path/to/project -- python3 --version
+./bin/agent-sandbox status -C /path/to/project --policy /path/to/host-policy.toml --json
+./bin/agent-sandbox down -C /path/to/project
+```
+
+Exit codes: `0` on success (including `verify` with `0` probe failures), `2` on CLI, policy, security, runtime, or probe failure.
+
 ## Host-Trusted `policy.toml` Schema
 
 Pass via `--policy <path>` (resolved strictly outside the target project directory):

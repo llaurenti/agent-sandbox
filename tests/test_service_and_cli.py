@@ -354,7 +354,7 @@ class CliEndToEndTests(unittest.TestCase):
             self.assertIn("/run/sandbox-git/common/worktrees", wt_targets)
             self.assertIn("/workspace/.git", wt_targets)
 
-    def test_subprocess_invalid_policy_and_verify_placeholder_exit_2_with_json_error(self) -> None:
+    def test_subprocess_invalid_policy_and_verify_invalid_domain_exit_2_with_json_error(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
             repo = _create_regular_repo(base / "repo")
@@ -374,11 +374,10 @@ class CliEndToEndTests(unittest.TestCase):
             err_inside = json.loads(proc_inside.stderr)
             self.assertEqual(err_inside["error"], "SecurityPolicyError")
 
-            proc_verify = self._run_bin("verify", "-C", str(repo), "--json")
+            proc_verify = self._run_bin("verify", "-C", str(repo), "--allow-domain", "1.1.1.1", "--json")
             self.assertEqual(proc_verify.returncode, 2)
             err_verify = json.loads(proc_verify.stderr)
-            self.assertEqual(err_verify["error"], "SandboxRuntimeError")
-            self.assertIn("Slice 3", err_verify["message"])
+            self.assertEqual(err_verify["error"], "PolicyError")
 
     def test_in_process_cli_lifecycle_roundtrip(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

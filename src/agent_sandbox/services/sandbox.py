@@ -200,6 +200,26 @@ class SandboxService:
         self._repo_root = Path(__file__).resolve().parents[3] if repo_root is None else repo_root.resolve()
         self._workload_user = workload_user
 
+    @property
+    def runtime(self) -> ContainerRuntimePort:
+        return self._runtime
+
+    @property
+    def proxy(self) -> EgressProxyPort:
+        return self._proxy
+
+    @property
+    def workspace(self) -> WorkspaceInspectorPort:
+        return self._workspace
+
+    @property
+    def clock(self) -> ClockPort:
+        return self._clock
+
+    @property
+    def repo_root(self) -> Path:
+        return self._repo_root
+
     def _effective_var_dir(self, var_dir: Path | None) -> Path:
         return (self._repo_root / "var") if var_dir is None else var_dir
 
