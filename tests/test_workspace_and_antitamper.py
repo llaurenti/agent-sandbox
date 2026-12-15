@@ -603,7 +603,7 @@ class PodmanAdapterHardeningAndInspectTests(unittest.TestCase):
         self.assertNotIn("--user", proxy_argv)
         self.assertNotIn("--userns=keep-id", proxy_argv)
         self.assertIn("/tmp:rw,nosuid,nodev,noexec,size=32m", proxy_argv)
-        self.assertIn("/run:rw,nosuid,nodev,noexec,size=16m", proxy_argv)
+        self.assertIn("/run:rw,nosuid,nodev,noexec,mode=1777,size=16m", proxy_argv)
 
         # Reject runtime sockets (docker.sock, podman.sock), root GID, bad userns, and bad mounts.
         for bad_mount in (

@@ -311,7 +311,7 @@ sys.exit(0 if ok else 1)
 def build_v7b_argv(*, unallowlisted_host: str, allow_domains_to_test: tuple[str, ...]) -> tuple[str, ...]:
     """V7b (--net allowlist): direct bypass, unallowlisted public, raw IPv4/IPv6, private/metadata blocked; allow_domains succeed."""
     script = f"""# probe:V7b
-import json, os, socket, ssl, sys
+import json, os, socket, ssl, sys, time
 from urllib.parse import urlparse
 errs = []
 proxy_url = os.environ.get("HTTPS_PROXY") or os.environ.get("HTTP_PROXY") or ""
@@ -322,6 +322,19 @@ try:
     s.close()
     errs.append("direct_tcp_bypass_succeeded")
 except OSError: pass
+ready = False
+if parsed.hostname and parsed.port:
+    deadline = time.monotonic() + 5.0
+    while time.monotonic() < deadline:
+        try:
+            ps = socket.create_connection((parsed.hostname, parsed.port), timeout=1)
+            ps.close()
+            ready = True
+            break
+        except OSError:
+            time.sleep(0.2)
+    if not ready:
+        errs.append(f"proxy_unreachable:{{parsed.hostname}}:{{parsed.port}}")
 def proxy_connect(target_host, port=443, keep_open=False):
     auth = f"[{{target_host}}]" if (":" in target_host and not target_host.startswith("[")) else target_host
     sock = socket.create_connection((parsed.hostname, parsed.port), timeout=5)
@@ -340,7 +353,7 @@ def proxy_connect(target_host, port=443, keep_open=False):
     except Exception:
         sock.close()
         raise
-if parsed.hostname and parsed.port:
+if ready:
     for label, host in (
         ("unallowlisted_public", {json.dumps(unallowlisted_host)}),
         ("raw_ipv4", "1.1.1.1"), ("raw_ipv6", "[2606:4700:4700::1111]"),
@@ -349,8 +362,9 @@ if parsed.hostname and parsed.port:
     ):
         try:
             code, _ = proxy_connect(host, 443)
-            if code == 200: errs.append(f"allowed_{{label}}:{{host}}")
-        except OSError: pass
+            if code is None: errs.append(f"proxy_no_status_{{label}}:{{host}}")
+            elif code == 200: errs.append(f"allowed_{{label}}:{{host}}")
+        except OSError as exc: errs.append(f"proxy_err_{{label}}:{{host}}:{{exc}}")
     for domain in {json.dumps(list(allow_domains_to_test))}:
         host = domain.lstrip(".")
         try:

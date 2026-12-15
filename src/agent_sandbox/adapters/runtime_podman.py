@@ -26,7 +26,7 @@ WORKLOAD_TMPFS_MOUNTS: tuple[TmpfsMount, ...] = (
 )
 PROXY_TMPFS_MOUNTS: tuple[TmpfsMount, ...] = (
     TmpfsMount(target="/tmp", size="32m", noexec=True, nosuid=True, nodev=True),
-    TmpfsMount(target="/run", size="16m", noexec=True, nosuid=True, nodev=True),
+    TmpfsMount(target="/run", size="16m", noexec=True, nosuid=True, nodev=True, mode="1777"),
 )
 
 _SAFE_NAME_RE = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")

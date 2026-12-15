@@ -463,6 +463,10 @@ class ReadmeSnippetAndModelsTests(unittest.TestCase):
 
         tmpfs = TmpfsMount(target="/run", size="64m", noexec=True)
         self.assertEqual(tmpfs.to_mount_options(), "rw,nosuid,nodev,noexec,size=64m")
+        proxy_tmpfs = TmpfsMount(target="/run", size="16m", noexec=True, mode="1777")
+        self.assertEqual(proxy_tmpfs.to_mount_options(), "rw,nosuid,nodev,noexec,mode=1777,size=16m")
+        with self.assertRaises(PolicyError):
+            TmpfsMount(target="/run", size="16m", noexec=True, mode="999")
         mount = BindMount(source=Path("/tmp/work"), target="/workspace", read_only=False)
         self.assertEqual(mount.to_dict()["target"], "/workspace")
 

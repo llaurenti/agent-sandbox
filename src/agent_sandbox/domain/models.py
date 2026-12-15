@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,7 @@ from agent_sandbox.domain.policy import (
 
 _FORBIDDEN_ROOT_USERS: frozenset[str] = frozenset({"0", "0:0", "root", "root:root"})
 _VALID_GIT_MODES: frozenset[str] = frozenset({"none", "repo", "worktree"})
+_TMPFS_MODE_RE = re.compile(r"\A[0-7]{3,4}\Z")
 
 
 @dataclass(frozen=True)
@@ -46,6 +48,11 @@ class TmpfsMount:
     noexec: bool = False
     nosuid: bool = True
     nodev: bool = True
+    mode: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.mode is not None and (not isinstance(self.mode, str) or not _TMPFS_MODE_RE.fullmatch(self.mode)):
+            raise PolicyError(f"Invalid tmpfs mode: {self.mode!r}")
 
     def to_mount_options(self) -> str:
         opts = ["rw"]
@@ -55,6 +62,8 @@ class TmpfsMount:
             opts.append("nodev")
         if self.noexec:
             opts.append("noexec")
+        if self.mode is not None:
+            opts.append(f"mode={self.mode}")
         opts.append(f"size={self.size}")
         return ",".join(opts)
 

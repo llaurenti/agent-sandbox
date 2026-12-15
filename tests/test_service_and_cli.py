@@ -168,8 +168,37 @@ class ServiceNetworkingAndHardeningTests(unittest.TestCase):
             proxy_argv = podman.build_create_argv(proxy_spec)
             self.assertIn(f"egress-proxy:{proxy_ip}", work_argv)
             self.assertTrue(any(arg.endswith(":/etc/squid/squid.conf:ro") for arg in proxy_argv))
+            self.assertIn("/run:rw,nosuid,nodev,noexec,mode=1777,size=16m", proxy_argv)
             self.assertIn("--cap-drop=ALL", proxy_argv)
             self.assertIn("--read-only", proxy_argv)
+
+    def test_net_allowlist_proxy_not_running_after_start_fails_closed(self) -> None:
+        class _StoppedProxyRuntime(FakeContainerRuntime):
+            def start_container(self, *, name: str) -> None:
+                super().start_container(name=name)
+                if name.endswith("-proxy"):
+                    st = self.containers[name]
+                    self.containers[name] = type(st)(
+                        name=st.name, container_id=st.container_id, status="exited",
+                        running=False, image=st.image, image_id=st.image_id,
+                        network_ips=st.network_ips, labels=st.labels,
+                    )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            project = _create_regular_repo(base / "proj")
+            var_dir = base / "var"
+            rt = _StoppedProxyRuntime()
+            svc, _, _ = _make_service(runtime=rt)
+            policy = SandboxPolicy(net_mode="allowlist", allow_domains=("api.anthropic.com",))
+            plan = svc.render_plan(project_dir=project, policy=policy, var_dir=var_dir, host_env={})
+            assert plan.proxy_spec is not None
+            self.assertIn("/run:rw,nosuid,nodev,noexec,mode=1777,size=16m", PodmanRuntimeAdapter().build_create_argv(plan.proxy_spec))
+
+            with self.assertRaisesRegex(SandboxRuntimeError, "not running after start"):
+                svc.up(project_dir=project, policy=policy, var_dir=var_dir, host_env={})
+            self.assertEqual(rt.containers, {})
+            self.assertEqual(rt.networks, {})
 
     def test_net_allowlist_missing_proxy_ip_fails_closed_and_cleans_up(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

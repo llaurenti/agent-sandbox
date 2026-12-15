@@ -46,7 +46,7 @@ _WORKLOAD_TMPFS: tuple[TmpfsMount, ...] = (
 )
 _PROXY_TMPFS: tuple[TmpfsMount, ...] = (
     TmpfsMount(target="/tmp", size="32m", noexec=True, nosuid=True, nodev=True),
-    TmpfsMount(target="/run", size="16m", noexec=True, nosuid=True, nodev=True),
+    TmpfsMount(target="/run", size="16m", noexec=True, nosuid=True, nodev=True, mode="1777"),
 )
 
 
@@ -354,7 +354,9 @@ class SandboxService:
                 self._runtime.start_container(name=plan.proxy_spec.name)
 
                 proxy_state = self._runtime.inspect_container(name=plan.proxy_spec.name)
-                proxy_ip = _validate_ipv4(proxy_state.network_ips.get(plan.internal_network) if proxy_state else None)
+                if proxy_state is None or not proxy_state.running:
+                    raise SandboxRuntimeError(f"Proxy container {plan.proxy_spec.name} is not running after start")
+                proxy_ip = _validate_ipv4(proxy_state.network_ips.get(plan.internal_network))
                 if proxy_ip is None:
                     raise SandboxRuntimeError(f"Failed to determine valid IPv4 for proxy {plan.proxy_spec.name} on {plan.internal_network}")
                 workload_spec = replace(workload_spec, env=workload_spec.env + _proxy_env_vars(proxy_ip), extra_hosts=(("egress-proxy", proxy_ip),))

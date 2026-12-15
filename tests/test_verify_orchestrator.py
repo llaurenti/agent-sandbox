@@ -24,7 +24,7 @@ from agent_sandbox.domain import (
     SandboxRuntimeError,
 )
 from agent_sandbox.services import SandboxService, VerifyService
-from agent_sandbox.services.verify_probes import pick_unallowlisted_public_host
+from agent_sandbox.services.verify_probes import build_v7b_argv, pick_unallowlisted_public_host
 
 ROOT = Path(__file__).resolve().parents[1]
 _PROBE_MARKER_RE = re.compile(r"# probe:([A-Za-z0-9_-]+)")
@@ -270,6 +270,13 @@ class VerifyOrchestratorTests(unittest.TestCase):
         self.assertEqual(pick_unallowlisted_public_host(()), "example.com")
         self.assertEqual(pick_unallowlisted_public_host(("example.com",)), "iana.org")
         self.assertEqual(pick_unallowlisted_public_host((".example.com", "iana.org")), "example.org")
+
+    def test_v7b_probe_script_fails_closed_when_proxy_unreachable(self) -> None:
+        argv = build_v7b_argv(unallowlisted_host="example.com", allow_domains_to_test=())
+        script = argv[2]
+        self.assertIn("proxy_unreachable", script)
+        self.assertIn("proxy_err_", script)
+        self.assertIn("if ready:", script)
 
     def test_cli_verify_json_and_text_exit_codes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
