@@ -4,7 +4,22 @@ Hardened rootless Podman isolation plane for Harness Mesh (`Python 3.12+` standa
 
 ## Spec
 
-See [docs/05-agent-sandbox-v0.1-spec.md](../docs/05-agent-sandbox-v0.1-spec.md).
+See [SPEC.md](SPEC.md).
+
+## Requirements & Install
+
+- Linux with rootless `podman`
+- Python `>= 3.12` (zero third-party pip dependencies)
+
+```bash
+# Option A: install onto PATH
+pip install git+https://github.com/llaurenti/agent-sandbox.git
+
+# Option B: run directly from a git clone
+git clone https://github.com/llaurenti/agent-sandbox.git
+cd agent-sandbox
+./bin/agent-sandbox --help
+```
 
 ## CLI Quickstart
 
@@ -55,3 +70,7 @@ allow_vars = []
 [secrets]
 mask_env_files = true
 ```
+
+## License
+
+Licensed under the GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`). See [LICENSE](LICENSE).
